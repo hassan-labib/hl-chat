@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>شات</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f766e'/%3E%3Cpath d='M18 22h28v16H30l-8 8v-8h-4z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%230f766e'/%3E%3Cpath d='M50 60h80v46H86l-22 22v-22h-14z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f6f7f6;
+    --surface:#ffffff;
+    --ink:#16211f;
+    --ink-soft:#5d6b68;
+    --line:#e2e6e4;
+    --accent:#0f766e;
+    --accent-ink:#ffffff;
+    --accent-soft:#e6f2f0;
+    --danger:#b42318;
+    --radius:16px;
+    --pad:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Segoe UI","Noto Kufi Arabic","Noto Sans Arabic",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+    font-size:16px;
+    line-height:1.6;
+    -webkit-text-size-adjust:100%;
+    overscroll-behavior-y:contain;
+  }
+  button,input,textarea,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .app{
+    max-width:820px;
+    margin:0 auto;
+    min-height:100%;
+    display:flex;
+    flex-direction:column;
+    background:var(--surface);
+    border-inline:1px solid var(--line);
+  }
+  @media (max-width:860px){ .app{border-inline:0} }
+
+  /* ---------- header ---------- */
+  .bar{
+    position:sticky; top:0; z-index:5;
+    display:flex; align-items:center; gap:10px;
+    padding:10px var(--pad);
+    background:rgba(255,255,255,.92);
+    backdrop-filter:saturate(1.2) blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .bar h1{font-size:17px;margin:0;font-weight:700;letter-spacing:0}
+  .bar .spacer{flex:1}
+  .icon-btn{
+    border:1px solid var(--line); background:#fff;
+    width:38px;height:38px;border-radius:12px;
+    display:grid;place-items:center;
+  }
+  .icon-btn:active{background:var(--accent-soft)}
+  .model-chip{
+    border:1px solid var(--line); background:#fff;
+    border-radius:999px; padding:6px 12px; font-size:13px;
+    color:var(--ink-soft); max-width:44vw; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap;
+  }
+
+  /* ---------- setup ---------- */
+  .setup{padding:22px var(--pad) 40px; display:flex; flex-direction:column; gap:16px}
+  .setup h2{margin:0;font-size:22px;line-height:1.35}
+  .setup p{margin:0;color:var(--ink-soft);font-size:15px}
+  .field{display:flex;flex-direction:column;gap:8px}
+  .field label{font-size:14px;font-weight:600}
+  .field input{
+    border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; direction:ltr; text-align:left;
+    background:#fff; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:14px; width:100%;
+  }
+  .field input:focus{outline:2px solid var(--accent-soft); border-color:var(--accent)}
+  .btn{
+    border:0;border-radius:12px;padding:13px 18px;font-weight:700;
+    background:var(--accent);color:var(--accent-ink);
+  }
+  .btn:disabled{opacity:.5}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:600}
+  .hint{font-size:13px;color:var(--ink-soft)}
+  .hint a{color:var(--accent)}
+  .hint .ltr{display:inline-block;direction:ltr;unicode-bidi:isolate}
+  .err{
+    color:var(--danger); background:#fdf3f2; border:1px solid #f4d3cf;
+    border-radius:12px; padding:10px 12px; font-size:14px;
+  }
+  .ok{
+    color:#0b5f58; background:var(--accent-soft); border:1px solid #cfe6e3;
+    border-radius:12px; padding:10px 12px; font-size:14px;
+  }
+  .hidden{display:none !important}
+
+  /* ---------- chat ---------- */
+  .chat-wrap{display:flex;flex-direction:column;min-height:100%;flex:1}
+  .msgs{
+    flex:1; padding:16px var(--pad) 8px;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .msg{max-width:88%; padding:10px 13px; border-radius:16px; white-space:pre-wrap; word-wrap:break-word; overflow-wrap:anywhere; font-size:15.5px}
+  .msg.user{align-self:flex-end; background:var(--accent); color:#fff; border-end-end-radius:6px}
+  .msg.bot{align-self:flex-start; background:#f1f4f3; color:var(--ink); border-end-start-radius:6px}
+  .msg.bot.err{background:#fdf3f2;color:var(--danger)}
+  .msg .meta{display:block;font-size:11px;opacity:.6;margin-top:6px}
+  .msg .who{display:block;font-size:11px;opacity:.55;margin-bottom:4px;letter-spacing:.2px}
+  .msg bdi{unicode-bidi:isolate}
+  select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  .empty{
+    margin:auto; text-align:center; color:var(--ink-soft);
+    display:flex;flex-direction:column;gap:8px;padding:30px 10px;
+  }
+  .empty strong{color:var(--ink);font-size:17px}
+  .typing{display:inline-flex;gap:4px;align-items:center}
+  .typing i{width:6px;height:6px;border-radius:50%;background:var(--ink-soft);animation:blink 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.2s}
+  .typing i:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+  .composer{
+    position:sticky; bottom:0;
+    padding:10px var(--pad) calc(10px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.96);
+    border-top:1px solid var(--line);
+    display:flex; gap:8px; align-items:flex-end;
+  }
+  .composer textarea{
+    flex:1; resize:none; border:1px solid var(--line); border-radius:14px;
+    padding:11px 13px; max-height:140px; min-height:46px; line-height:1.5;
+    background:#fff;
+  }
+  .composer textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  .send{
+    border:0;border-radius:14px;background:var(--accent);color:#fff;
+    width:48px;height:46px;display:grid;place-items:center;flex:0 0 auto;
+  }
+  .send:disabled{opacity:.45}
+  .send.stop{background:var(--danger)}
+
+  /* ---------- sheet ---------- */
+  dialog.sheet{
+    border:0;border-radius:20px 20px 0 0;padding:0;margin:auto 0 0;
+    width:100%;max-width:520px;
+    box-shadow:0 -10px 40px rgba(0,0,0,.18);
+  }
+  dialog.sheet::backdrop{background:rgba(10,20,18,.35)}
+  .sheet-in{padding:18px var(--pad) calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+  .sheet-in h3{margin:0;font-size:17px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px}
+  .row .val{color:var(--ink-soft);font-size:13px;direction:ltr}
+  select{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:#fff}
+  .footnote{font-size:12px;color:var(--ink-soft);line-height:1.5}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ============ SETUP ============ -->
+  <section id="setupView" class="hidden">
+    <div class="bar"><h1>شات</h1></div>
+    <div class="setup">
+      <h2>ابدأ بمفتاح جوجل</h2>
+      <p>الصفحة بتكلم موديلات جوجل مباشرة من تليفونك. المفتاح بيتحفظ على الجهاز ده بس، ومش بيتبعت لأي مكان غير جوجل.</p>
+      <div class="field">
+        <label for="keyInput">مفتاح Google AI Studio</label>
+        <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza...">
+        <span class="hint">لو مش عندك مفتاح: افتح <a class="ltr" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> ودوس <span class="ltr">Create API key</span>.</span>
+      </div>
+      <div id="setupMsg" class="hidden"></div>
+      <button class="btn" id="saveKeyBtn" type="button">حفظ وابدأ</button>
+      <p class="hint">المحادثة بتتحفظ على الجهاز. مسح بيانات المتصفح بيمسحها.</p>
+    </div>
+  </section>
+
+  <!-- ============ CHAT ============ -->
+  <section id="chatView" class="chat-wrap hidden">
+    <div class="bar">
+      <h1>شات</h1>
+      <span class="spacer"></span>
+      <button class="model-chip" id="modelChip" type="button" title="تغيير الموديل">الموديل</button>
+      <button class="icon-btn" id="settingsBtn" type="button" title="الإعدادات" aria-label="الإعدادات">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 11.5 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 22.4 11a2 2 0 1 1 0 4z"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="msgs" id="msgs">
+      <div class="empty" id="emptyState">
+        <strong>اكتب أول رسالة</strong>
+        <span>الشات محفوظ على الجهاز، وتقدر ترجع له في أي وقت.</span>
+      </div>
+    </div>
+
+    <div class="composer">
+      <textarea id="input" rows="1" placeholder="اكتب رسالتك…" enterkeyhint="send"></textarea>
+      <button class="send" id="sendBtn" type="button" aria-label="إرسال">
+        <svg id="sendIcon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12 3.5 13.9z"/></svg>
+        <svg id="stopIcon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+      </button>
+    </div>
+  </section>
+</div>
+
+<!-- ============ SETTINGS SHEET ============ -->
+<dialog class="sheet" id="sheet">
+  <div class="sheet-in">
+    <h3>الإعدادات</h3>
+
+    <div class="field">
+      <label for="modelSelect">الموديل</label>
+      <select id="modelSelect"></select>
+      <span class="hint" id="modelHint">بتُجيب القائمة من حسابك في جوجل.</span>
+    </div>
+
+    <div class="field">
+      <label for="keyEdit">المفتاح</label>
+      <input id="keyEdit" type="password" autocomplete="off" spellcheck="false" dir="ltr">
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost" id="saveKeyEdit" type="button" style="flex:1">حفظ المفتاح</button>
+        <button class="btn ghost" id="refreshModels" type="button" style="flex:1">تحديث الموديلات</button>
+      </div>
+    </div>
+
+    <div id="sheetMsg" class="hidden"></div>
+
+    <button class="btn ghost" id="clearChat" type="button">مسح المحادثة</button>
+    <button class="btn" id="closeSheet" type="button">تم</button>
+
+    <p class="footnote">المفتاح والمحادثة محفوظين في المتصفح على الجهاز ده بس. أي حد يفتح الصفحة على جهاز تاني مش هيشوفهم.</p>
+  </div>
+</dialog>
+
+<script>
+(function(){
+  "use strict";
+
+  var API = "https://generativelanguage.googleapis.com/v1beta";
+  var K_KEY = "hlchat.key.v1";
+  var K_MODEL = "hlchat.model.v1";
+  var K_CHAT = "hlchat.chat.v1";
+  var K_MODELS = "hlchat.models.v1";
+  var DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite"];
+
+  var $ = function(id){ return document.getElementById(id); };
+  var setupView = $("setupView"), chatView = $("chatView");
+  var msgsEl = $("msgs"), emptyState = $("emptyState");
+  var inputEl = $("input"), sendBtn = $("sendBtn");
+  var sheet = $("sheet"), modelSelect = $("modelSelect"), modelChip = $("modelChip");
+
+  var state = { key:null, model:null, messages:[], models:[], busy:false, abort:null };
+
+  /* ---------------- storage ---------------- */
+  function store(key, value){
+    try{
+      if(value === null){ localStorage.removeItem(key); }
+      else { localStorage.setItem(key, JSON.stringify(value)); }
+      return true;
+    }catch(e){ return false; }
+  }
+  function read(key, fallback){
+    try{
+      var raw = localStorage.getItem(key);
+      if(raw === null) return fallback;
+      return JSON.parse(raw);
+    }catch(e){ return fallback; }
+  }
+
+  /* ---------------- helpers ---------------- */
+  function showMsg(el, text, kind){
+    el.textContent = text;
+    el.className = kind === "err" ? "err" : "ok";
+  }
+  function hide(el){ el.className = "hidden"; el.textContent = ""; }
+  function saveChat(){
+    if(state.messages.length > 200) state.messages = state.messages.slice(-200);
+    store(K_CHAT, state.messages);
+  }
+  function nowTime(){
+    var d = new Date();
+    try{ return d.toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit"}); }
+    catch(e){ return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  }
+  function scrollDown(force){
+    var nearBottom = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 140;
+    if(force || nearBottom){ msgsEl.scrollTop = msgsEl.scrollHeight; }
+  }
+  function stripModelPrefix(id){ return String(id || "").replace(/^models\//, ""); }
+
+  /* ---------------- rendering ---------------- */
+  function renderChat(){
+    msgsEl.querySelectorAll(".msg").forEach(function(n){ n.remove(); });
+    if(!state.messages.length){ emptyState.classList.remove("hidden"); return; }
+    emptyState.classList.add("hidden");
+    state.messages.forEach(function(m){ msgsEl.appendChild(bubble(m.role, m.text, m.model, m.ts, m.error)); });
+    scrollDown(true);
+  }
+  function bubble(role, text, model, ts, isError){
+    var el = document.createElement("div");
+    el.className = "msg " + (role === "user" ? "user" : "bot") + (isError ? " err" : "");
+    if(role !== "user" && model){
+      var who = document.createElement("span");
+      who.className = "who";
+      who.setAttribute("dir", "ltr");
+      who.textContent = model;
+      el.appendChild(who);
+    }
+    el.appendChild(document.createTextNode(text));
+    if(ts){
+      var meta = document.createElement("span");
+      meta.className = "meta";
+      var t = document.createElement("bdi");
+      t.setAttribute("dir", "ltr");
+      t.textContent = ts;
+      meta.appendChild(t);
+      el.appendChild(meta);
+    }
+    return el;
+  }
+  function typingBubble(){
+    var el = document.createElement("div");
+    el.className = "msg bot";
+    el.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+    return el;
+  }
+
+  /* ---------------- models ---------------- */
+  function paintModels(){
+    var list = state.models.length ? state.models : DEFAULT_MODELS;
+    modelSelect.innerHTML = "";
+    list.forEach(function(id){
+      var o = document.createElement("option");
+      o.value = id; o.textContent = id;
+      modelSelect.appendChild(o);
+    });
+    if(state.model && list.indexOf(state.model) === -1){
+      var o2 = document.createElement("option");
+      o2.value = state.model; o2.textContent = state.model;
+      modelSelect.appendChild(o2);
+    }
+    modelSelect.value = state.model || list[0];
+    modelChip.textContent = state.model || list[0];
+  }
+
+  function loadModels(){
+    if(!state.key) return Promise.resolve();
+    return fetch(API + "/models?key=" + encodeURIComponent(state.key))
+      .then(function(r){ return r.json().then(function(j){ return {ok:r.ok, status:r.status, body:j}; }); })
+      .then(function(res){
+        if(!res.ok){
+          var msg = (res.body && res.body.error && res.body.error.message) || ("خطأ " + res.status);
+          throw new Error(msg);
+        }
+        var ids = (res.body.models || [])
+          .filter(function(m){ return (m.supportedGenerationMethods || []).indexOf("generateContent") !== -1; })
+          .map(function(m){ return stripModelPrefix(m.name); })
+          .filter(function(id){
+            var drop = ["embedding", "aqa", "image", "tts", "audio", "live", "learnlm", "veo", "imagen"];
+            for(var i=0;i<drop.length;i++){ if(id.indexOf(drop[i]) !== -1) return false; }
+            return true;
+          });
+        if(ids.length){
+          state.models = ids;
+          store(K_MODELS, ids);
+          if(!state.model || ids.indexOf(state.model) === -1){
+            state.model = pickDefault(ids);
+            store(K_MODEL, state.model);
+          }
+          paintModels();
+        }
+        return ids;
+      });
+  }
+  function pickDefault(ids){
+    var wanted = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash"];
+    for(var i=0;i<wanted.length;i++){ if(ids.indexOf(wanted[i]) !== -1) return wanted[i]; }
+    var lite = ids.filter(function(id){ return id.indexOf("flash-lite") !== -1; });
+    if(lite.length) return lite[0];
+    var flash = ids.filter(function(id){ return id.indexOf("flash") !== -1 && id.indexOf("thinking") === -1; });
+    return flash[0] || ids[0];
+  }
+
+  /* ---------------- chat call ---------------- */
+  function historyPayload(){
+    var out = [];
+    var recent = state.messages.slice(-20);
+    recent.forEach(function(m){
+      if(m.error) return;
+      out.push({ role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] });
+    });
+    while(out.length && out[0].role !== "user") out.shift();
+    return out;
+  }
+
+  function send(text){
+    if(state.busy || !text.trim() || !state.key) return;
+
+    var userMsg = { role:"user", text: text.trim(), ts: nowTime() };
+    state.messages.push(userMsg);
+    saveChat();
+    renderChat();
+
+    state.busy = true;
+    setBusy(true);
+
+    var botMsg = { role:"model", text:"", ts: nowTime(), model: state.model };
+    var bubbleEl = bubble("model", "", state.model, botMsg.ts);
+    var metaEl = bubbleEl.querySelector(".meta");
+    var whoEl = bubbleEl.querySelector(".who");
+    bubbleEl.textContent = "";
+    bubbleEl.appendChild(typingBubble());
+    msgsEl.appendChild(bubbleEl);
+    scrollDown(true);
+
+    var controller = new AbortController();
+    state.abort = controller;
+
+    var url = API + "/models/" + encodeURIComponent(state.model) + ":streamGenerateContent?alt=sse&key=" + encodeURIComponent(state.key);
+    var body = JSON.stringify({
+      contents: historyPayload(),
+      generationConfig: { temperature: 0.7, maxOutputTokens: 8192 }
+    });
+
+    var firstChunk = true;
+    var done = false;
+
+    fetch(url, { method:"POST", headers:{ "Content-Type":"application/json" }, body: body, signal: controller.signal })
+      .then(function(res){
+        if(!res.ok){
+          return res.json().catch(function(){ return {}; }).then(function(j){
+            var m = (j && j.error && j.error.message) || ("خطأ " + res.status);
+            var friendly = friendlyError(res.status, m);
+            throw new Error(friendly);
+          });
+        }
+        if(!res.body || !res.body.getReader){
+          return res.text().then(function(t){ absorb(t); finish(); });
+        }
+        var reader = res.body.getReader();
+        var decoder = new TextDecoder();
+        var buf = "";
+        function pump(){
+          return reader.read().then(function(chunk){
+            if(chunk.done){ finish(); return; }
+            buf += decoder.decode(chunk.value, { stream:true });
+            var parts = buf.split("\n\n");
+            buf = parts.pop();
+            parts.forEach(function(block){
+              block.split("\n").forEach(function(line){
+                if(line.indexOf("data:") !== 0) return;
+                var payload = line.slice(5).trim();
+                if(!payload || payload === "[DONE]") return;
+                try{ absorb(payload); }catch(e){}
+              });
+            });
+            scrollDown(false);
+            return pump();
+          });
+        }
+        return pump();
+      })
+      .catch(function(err){
+        if(err && err.name === "AbortError"){ finish(true); return; }
+        botMsg.error = true;
+        botMsg.text = (botMsg.text ? botMsg.text + "\n\n" : "") + (err && err.message ? err.message : "حصل خطأ في الاتصال.");
+        state.messages.push(botMsg);
+        saveChat();
+        renderChat();
+        setBusy(false);
+        state.busy = false; state.abort = null;
+      });
+
+    function absorb(raw){
+      var data;
+      try{ data = JSON.parse(raw); }catch(e){ return; }
+      if(data && data.promptFeedback && data.promptFeedback.blockReason && !botMsg.text){
+        botMsg.text = "الطلب اترفض من فلتر الأمان عند جوجل. جرّب تصيغه بطريقة تانية.";
+        botMsg.error = true;
+      }
+      var cand = data && data.candidates && data.candidates[0];
+      if(!cand) return;
+      var pieces = (cand.content && cand.content.parts) || [];
+      pieces.forEach(function(p){ if(p && typeof p.text === "string" && !p.thought) botMsg.text += p.text; });
+      if(botMsg.text){
+        bubbleEl.textContent = "";
+        if(whoEl) bubbleEl.appendChild(whoEl);
+        bubbleEl.appendChild(document.createTextNode(botMsg.text));
+        bubbleEl.appendChild(metaEl);
+        firstChunk = false;
+      }
+    }
+
+    function finish(aborted){
+      if(done) return;
+      done = true;
+      if(!botMsg.text){
+        botMsg.text = aborted ? "تم الإيقاف." : "مفيش رد رجع من الموديل. جرّب تاني.";
+        botMsg.error = !aborted;
+      }
+      state.messages.push(botMsg);
+      saveChat();
+      renderChat();
+      setBusy(false);
+      state.busy = false; state.abort = null;
+    }
+  }
+
+  function friendlyError(status, message){
+    var m = String(message || "");
+    if(status === 400 && /API key not valid/i.test(m)) return "المفتاح مش صحيح. راجع الإعدادات.";
+    if(status === 403) return "المفتاح مش مسموح له يستخدم الموديل ده. جرّب موديل تاني من الإعدادات.";
+    if(status === 429) return "الحد المجاني خلص دلوقتي. استنى دقيقة وجرّب تاني.";
+    if(status === 404) return "الموديل مش موجود في حسابك. اختار موديل تاني من الإعدادات.";
+    if(status >= 500) return "جوجل عندها مشكلة دلوقتي. جرّب تاني بعد شوية.";
+    return "خطأ " + status + ": " + m;
+  }
+
+  function setBusy(busy){
+    sendBtn.classList.toggle("stop", busy);
+    $("sendIcon").classList.toggle("hidden", busy);
+    $("stopIcon").classList.toggle("hidden", !busy);
+    inputEl.disabled = false;
+  }
+
+  /* ---------------- views ---------------- */
+  function showSetup(){
+    chatView.classList.add("hidden");
+    setupView.classList.remove("hidden");
+    var k = $("keyInput");
+    if(state.key) k.value = state.key;
+    setTimeout(function(){ k.focus(); }, 50);
+  }
+  function showChat(){
+    setupView.classList.add("hidden");
+    chatView.classList.remove("hidden");
+    renderChat();
+  }
+
+  /* ---------------- wiring ---------------- */
+  $("saveKeyBtn").addEventListener("click", function(){
+    var v = $("keyInput").value.trim();
+    var msgEl = $("setupMsg");
+    if(!v){ showMsg(msgEl, "لازم تلزق المفتاح الأول.", "err"); msgEl.classList.remove("hidden"); return; }
+    if(!/^[A-Za-z0-9_\-]{20,}$/.test(v)){ showMsg(msgEl, "ده مش شكل مفتاح جوجل. بيتكون من حروف وأرقام وشرطات، أطول من كده.", "err"); msgEl.classList.remove("hidden"); return; }
+    state.key = v;
+    if(!store(K_KEY, v)){ showMsg(msgEl, "المتصفح مش بيسمح بالحفظ على الجهاز ده. لو فاتح الملف من داخل تطبيق تاني، افتحه من Chrome.", "err"); msgEl.classList.remove("hidden"); return; }
+    showMsg(msgEl, "تم الحفظ. بجيب الموديلات…", "ok"); msgEl.classList.remove("hidden");
+    showChat();
+    loadModels().catch(function(e){
+      showMsg($("sheetMsg"), "مش قدرت أجيب قائمة الموديلات (" + e.message + "). هستخدم قائمة افتراضية.", "err");
+      $("sheetMsg").classList.remove("hidden");
+    });
+  });
+
+  inputEl.addEventListener("input", function(){
+    inputEl.style.height = "auto";
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + "px";
+  });
+  inputEl.addEventListener("keydown", function(e){
+    if(e.key === "Enter" && !e.shiftKey){ e.preventDefault(); submit(); }
+  });
+  function submit(){
+    var text = inputEl.value;
+    if(!text.trim()) return;
+    inputEl.value = "";
+    inputEl.style.height = "auto";
+    send(text);
+  }
+  sendBtn.addEventListener("click", function(){
+    if(state.busy && state.abort){ state.abort.abort(); return; }
+    submit();
+  });
+
+  $("settingsBtn").addEventListener("click", openSheet);
+  modelChip.addEventListener("click", openSheet);
+  function openSheet(){
+    $("keyEdit").value = state.key || "";
+    paintModels();
+    hide($("sheetMsg"));
+    if(sheet.showModal) sheet.showModal(); else sheet.setAttribute("open", "");
+  }
+  $("closeSheet").addEventListener("click", function(){ sheet.close ? sheet.close() : sheet.removeAttribute("open"); });
+
+  $("saveKeyEdit").addEventListener("click", function(){
+    var v = $("keyEdit").value.trim();
+    if(!v) return;
+    state.key = v; store(K_KEY, v);
+    showMsg($("sheetMsg"), "تم حفظ المفتاح.", "ok"); $("sheetMsg").classList.remove("hidden");
+    loadModels().catch(function(){});
+  });
+
+  $("refreshModels").addEventListener("click", function(){
+    showMsg($("sheetMsg"), "بجيب الموديلات…", "ok"); $("sheetMsg").classList.remove("hidden");
+    loadModels().then(function(ids){
+      showMsg($("sheetMsg"), "تم — " + ids.length + " موديل.", "ok");
+    }).catch(function(e){
+      showMsg($("sheetMsg"), "فشل: " + e.message, "err");
+    });
+  });
+
+  modelSelect.addEventListener("change", function(){
+    state.model = modelSelect.value;
+    store(K_MODEL, state.model);
+    modelChip.textContent = state.model;
+  });
+
+  $("clearChat").addEventListener("click", function(){
+    state.messages = [];
+    store(K_CHAT, []);
+    renderChat();
+    sheet.close ? sheet.close() : sheet.removeAttribute("open");
+  });
+
+  /* ---------------- boot ---------------- */
+  function boot(){
+    state.key = read(K_KEY, null);
+    state.model = read(K_MODEL, null);
+    state.models = read(K_MODELS, []);
+    state.messages = read(K_CHAT, []);
+    if(!Array.isArray(state.messages)) state.messages = [];
+    if(!Array.isArray(state.models)) state.models = [];
+    if(state.key){ showChat(); paintModels(); }
+    else { showSetup(); }
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
