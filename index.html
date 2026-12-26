@@ -66,6 +66,9 @@
     display:grid;place-items:center;
   }
   .icon-btn:active{background:var(--accent-soft)}
+  .seg{display:inline-flex;background:#f1f4f3;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+  .seg button{border:0;background:transparent;border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600;color:var(--ink-soft);white-space:nowrap}
+  .seg button.on{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.08)}
   .model-chip{
     border:1px solid var(--line); background:#fff;
     border-radius:999px; padding:6px 12px; font-size:13px;
@@ -170,7 +173,12 @@
 
   <!-- ============ SETUP ============ -->
   <section id="setupView" class="hidden">
-    <div class="bar"><h1>شات</h1></div>
+    <div class="bar"><h1>شات</h1><span class="spacer"></span>
+      <span class="seg" role="group" aria-label="الوضع">
+        <button type="button" data-mode="google">جوجل</button>
+        <button type="button" data-mode="free">مجاني</button>
+      </span>
+    </div>
     <div class="setup">
       <h2>ابدأ بمفتاح جوجل</h2>
       <p>الصفحة بتكلم موديلات جوجل مباشرة من تليفونك. المفتاح بيتحفظ على الجهاز ده بس، ومش بيتبعت لأي مكان غير جوجل.</p>
@@ -190,6 +198,10 @@
     <div class="bar">
       <h1>شات</h1>
       <span class="spacer"></span>
+      <span class="seg" role="group" aria-label="الوضع">
+        <button type="button" data-mode="google">جوجل</button>
+        <button type="button" data-mode="free">مجاني</button>
+      </span>
       <button class="model-chip" id="modelChip" type="button" title="تغيير الموديل">الموديل</button>
       <button class="icon-btn" id="settingsBtn" type="button" title="الإعدادات" aria-label="الإعدادات">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -221,7 +233,7 @@
   <div class="sheet-in">
     <h3>الإعدادات</h3>
 
-    <div class="field">
+    <div class="field" id="modelField">
       <label for="modelSelect">الموديل</label>
       <select id="modelSelect"></select>
       <span class="hint" id="modelHint">بتُجيب القائمة من حسابك في جوجل.</span>
@@ -254,6 +266,9 @@
   var K_MODEL = "hlchat.model.v1";
   var K_CHAT = "hlchat.chat.v1";
   var K_MODELS = "hlchat.models.v1";
+  var K_MODE = "hlchat.mode.v1";
+  var FREE_URL = "https://text.pollinations.ai/openai";
+  var FREE_MODEL = "openai-fast";
   var DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite"];
 
   var $ = function(id){ return document.getElementById(id); };
@@ -262,7 +277,7 @@
   var inputEl = $("input"), sendBtn = $("sendBtn");
   var sheet = $("sheet"), modelSelect = $("modelSelect"), modelChip = $("modelChip");
 
-  var state = { key:null, model:null, messages:[], models:[], busy:false, abort:null };
+  var state = { key:null, model:null, messages:[], models:[], busy:false, abort:null, mode:"google" };
 
   /* ---------------- storage ---------------- */
   function store(key, value){
@@ -407,7 +422,13 @@
   }
 
   function send(text){
-    if(state.busy || !text.trim() || !state.key) return;
+    if(state.busy || !text.trim()) return;
+    if(state.mode === "free"){ sendFree(text); return; }
+    sendGoogle(text);
+  }
+
+  function sendGoogle(text){
+    if(!state.key){ showSetup(); return; }
 
     var userMsg = { role:"user", text: text.trim(), ts: nowTime() };
     state.messages.push(userMsg);
@@ -519,6 +540,136 @@
     }
   }
 
+  function sendFree(text){
+    var userMsg = { role:"user", text: text.trim(), ts: nowTime() };
+    state.messages.push(userMsg);
+    saveChat();
+    renderChat();
+
+    state.busy = true;
+    setBusy(true);
+
+    var botMsg = { role:"model", text:"", ts: nowTime(), model: "مجاني" };
+    var bubbleEl = bubble("model", "", botMsg.model, botMsg.ts);
+    var metaEl = bubbleEl.querySelector(".meta");
+    var whoEl = bubbleEl.querySelector(".who");
+    bubbleEl.textContent = "";
+    bubbleEl.appendChild(typingBubble());
+    msgsEl.appendChild(bubbleEl);
+    scrollDown(true);
+
+    var controller = new AbortController();
+    state.abort = controller;
+
+    var payload = [{ role:"system", content:"أجب بالعربية بإيجاز ووضوح." }];
+    state.messages.slice(-20).forEach(function(m){
+      if(m.error) return;
+      payload.push({ role: m.role === "user" ? "user" : "assistant", content: m.text });
+    });
+
+    function paint(){
+      bubbleEl.textContent = "";
+      if(whoEl) bubbleEl.appendChild(whoEl);
+      bubbleEl.appendChild(document.createTextNode(botMsg.text));
+      bubbleEl.appendChild(metaEl);
+    }
+
+    var attempt = 0;
+    var stopped = false;
+
+    function finish(err){
+      if(stopped) return;
+      stopped = true;
+      if(!botMsg.text){
+        botMsg.error = true;
+        botMsg.text = err ? "الأداة المجانية مش متاحة دلوقتي — جرّب تاني أو بدّل لجوجل." : "مفيش رد رجع. جرّب تاني.";
+      }
+      state.messages.push(botMsg);
+      saveChat();
+      renderChat();
+      setBusy(false);
+      state.busy = false;
+      state.abort = null;
+    }
+
+    function once(){
+      attempt++;
+      return fetch(FREE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({ model: FREE_MODEL, messages: payload, stream: true, max_tokens: 1200 })
+      }).then(function(res){
+        if(!res.ok) throw new Error("HTTP " + res.status);
+        if(!res.body || !res.body.getReader) throw new Error("no stream");
+        var reader = res.body.getReader();
+        var dec = new TextDecoder();
+        var buf = "";
+        var got = false;
+        function pump(){
+          return reader.read().then(function(ch){
+            if(ch.done) return;
+            buf += dec.decode(ch.value, { stream:true });
+            var blocks = buf.split(/\r?\n\r?\n/);
+            buf = blocks.pop();
+            blocks.forEach(function(block){
+              block.split(/\r?\n/).forEach(function(line){
+                if(line.indexOf("data:") !== 0) return;
+                var raw = line.slice(5).trim();
+                if(!raw || raw === "[DONE]") return;
+                try{
+                  var d = JSON.parse(raw);
+                  var delta = d.choices && d.choices[0] && d.choices[0].delta;
+                  var t = delta && typeof delta.content === "string" ? delta.content : "";
+                  if(t){ got = true; botMsg.text += t; paint(); }
+                }catch(e){}
+              });
+            });
+            scrollDown(false);
+            return pump();
+          });
+        }
+        return pump().then(function(){ if(!got && !botMsg.text) throw new Error("empty"); });
+      });
+    }
+
+    function run(){
+      once().then(function(){
+        finish(false);
+      }).catch(function(err){
+        if(err && err.name === "AbortError"){ finish(false); return; }
+        if(attempt < 2){
+          setTimeout(run, 1200);
+          return;
+        }
+        finish(true);
+      });
+    }
+    run();
+  }
+
+  function paintMode(){
+    var btns = document.querySelectorAll(".seg button");
+    for(var i=0;i<btns.length;i++){
+      var on = btns[i].getAttribute("data-mode") === state.mode;
+      btns[i].classList.toggle("on", on);
+    }
+    var chip = $("modelChip");
+    if(chip) chip.style.display = state.mode === "google" ? "" : "none";
+    var mf = $("modelField");
+    if(mf) mf.style.display = state.mode === "google" ? "" : "none";
+  }
+
+  function setMode(m){
+    if(m !== "free" && m !== "google") return;
+    state.mode = m;
+    store(K_MODE, m);
+    paintMode();
+    if(m === "free"){ showChat(); return; }
+    if(state.key){ showChat(); paintModels(); return; }
+    showSetup();
+  }
+
   function friendlyError(status, message){
     var m = String(message || "");
     if(status === 400 && /API key not valid/i.test(m)) return "المفتاح مش صحيح. راجع الإعدادات.";
@@ -625,6 +776,11 @@
     sheet.close ? sheet.close() : sheet.removeAttribute("open");
   });
 
+  var segBtns = document.querySelectorAll(".seg button");
+  for(var bi=0; bi<segBtns.length; bi++){
+    (function(b){ b.addEventListener("click", function(){ setMode(b.getAttribute("data-mode")); }); })(segBtns[bi]);
+  }
+
   /* ---------------- boot ---------------- */
   function boot(){
     state.key = read(K_KEY, null);
@@ -633,7 +789,10 @@
     state.messages = read(K_CHAT, []);
     if(!Array.isArray(state.messages)) state.messages = [];
     if(!Array.isArray(state.models)) state.models = [];
-    if(state.key){ showChat(); paintModels(); }
+    state.mode = read(K_MODE, null) || (state.key ? "google" : "free");
+    paintMode();
+    if(state.mode === "free"){ showChat(); }
+    else if(state.key){ showChat(); paintModels(); }
     else { showSetup(); }
   }
   boot();
