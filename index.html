@@ -176,7 +176,7 @@
       <p>الصفحة بتكلم موديلات جوجل مباشرة من تليفونك. المفتاح بيتحفظ على الجهاز ده بس، ومش بيتبعت لأي مكان غير جوجل.</p>
       <div class="field">
         <label for="keyInput">مفتاح Google AI Studio</label>
-        <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza...">
+        <input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="الصق المفتاح هنا">
         <span class="hint">لو مش عندك مفتاح: افتح <a class="ltr" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> ودوس <span class="ltr">Create API key</span>.</span>
       </div>
       <div id="setupMsg" class="hidden"></div>
@@ -555,7 +555,7 @@
     var v = $("keyInput").value.trim();
     var msgEl = $("setupMsg");
     if(!v){ showMsg(msgEl, "لازم تلزق المفتاح الأول.", "err"); msgEl.classList.remove("hidden"); return; }
-    if(!/^[A-Za-z0-9_\-]{20,}$/.test(v)){ showMsg(msgEl, "ده مش شكل مفتاح جوجل. بيتكون من حروف وأرقام وشرطات، أطول من كده.", "err"); msgEl.classList.remove("hidden"); return; }
+    if(!/^[A-Za-z0-9._\-]{20,}$/.test(v)){ showMsg(msgEl, "ده مش شكل مفتاح جوجل. بيتكون من حروف وأرقام وشرطات، أطول من كده.", "err"); msgEl.classList.remove("hidden"); return; }
     state.key = v;
     if(!store(K_KEY, v)){ showMsg(msgEl, "المتصفح مش بيسمح بالحفظ على الجهاز ده. لو فاتح الملف من داخل تطبيق تاني، افتحه من Chrome.", "err"); msgEl.classList.remove("hidden"); return; }
     showMsg(msgEl, "تم الحفظ. بجيب الموديلات…", "ok"); msgEl.classList.remove("hidden");
