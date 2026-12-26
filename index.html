@@ -254,7 +254,7 @@
   var K_MODEL = "hlchat.model.v1";
   var K_CHAT = "hlchat.chat.v1";
   var K_MODELS = "hlchat.models.v1";
-  var DEFAULT_MODELS = ["gemini-3.5-flash", "gemini-3.7-flash", "gemini-2.5-flash", "gemini-2.5-pro"];
+  var DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite"];
 
   var $ = function(id){ return document.getElementById(id); };
   var setupView = $("setupView"), chatView = $("chatView");
@@ -368,7 +368,11 @@
         var ids = (res.body.models || [])
           .filter(function(m){ return (m.supportedGenerationMethods || []).indexOf("generateContent") !== -1; })
           .map(function(m){ return stripModelPrefix(m.name); })
-          .filter(function(id){ return id.indexOf("embedding") === -1 && id.indexOf("aqa") === -1; });
+          .filter(function(id){
+            var drop = ["embedding", "aqa", "image", "tts", "audio", "live", "learnlm", "veo", "imagen"];
+            for(var i=0;i<drop.length;i++){ if(id.indexOf(drop[i]) !== -1) return false; }
+            return true;
+          });
         if(ids.length){
           state.models = ids;
           store(K_MODELS, ids);
@@ -382,8 +386,10 @@
       });
   }
   function pickDefault(ids){
-    var wanted = ["gemini-3.5-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-2.5-flash"];
+    var wanted = ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3.5-flash"];
     for(var i=0;i<wanted.length;i++){ if(ids.indexOf(wanted[i]) !== -1) return wanted[i]; }
+    var lite = ids.filter(function(id){ return id.indexOf("flash-lite") !== -1; });
+    if(lite.length) return lite[0];
     var flash = ids.filter(function(id){ return id.indexOf("flash") !== -1 && id.indexOf("thinking") === -1; });
     return flash[0] || ids[0];
   }
